@@ -7,8 +7,9 @@
   * 모든 S2 호출(페이지네이션·topic 간 포함)에 공유되는 **전역 limiter** —
     요청 시작 간격을 키 있으면 1.2s, 없으면 8s로 보장하고, 락으로 직렬화한다
     (향후 topic 병렬화가 생겨도 S2 요청만은 순서대로 나감).
-  * 429는 Retry-After 헤더를 따르고, 없으면 최소 2초 백오프.
-  * 5xx/연결 오류는 지수 백오프. 재시도 총 3회, 마지막 시도 실패엔 대기 없음.
+  * 429는 Retry-After 헤더를 따르고, 없으면 _RATE_LIMIT_WAITS(5→10→20→30→60s) 백오프.
+    같은 키를 다른 곳(서버 등)과 나눠 쓰면 남은 한도가 적어 짧은 재시도로는 통과하지 못한다.
+  * 5xx/연결 오류는 지수 백오프. 시도 총 6회(재시도 5회), 마지막 시도 실패엔 대기 없음.
 - bulk 검색은 날짜 정렬이 아니므로 lookback은 아이템 단위로 필터한다(조기 중단 없음).
 - 인용순(sort: citations) topic은 상위 N편이 날마다 거의 같아 한 번 처리하면 신규가 0이 된다.
   그래서 store가 주어지면 **이미 DB에 있는 논문은 건너뛰고** 미처리 논문이 max_results편
@@ -42,8 +43,10 @@ _FIELDS = ",".join([
     "title", "abstract", "venue", "year", "externalIds",
     "openAccessPdf", "citationCount", "authors", "publicationDate", "url",
 ])
-_MAX_RETRIES = 4
-_RATE_LIMIT_WAITS = (3.0, 5.0, 10.0)   # 429 재시도 대기(초). 실측: S2 429는 수 초~15초 안에 풀림 — 2s/4s는 짧았음
+_MAX_RETRIES = 6
+# 429 재시도 대기(초). S2 429에는 Retry-After가 없다. 실측(2026-11): 키를 나눠 쓰면
+# 5초 간격 요청도 3~4건 중 1건만 통과해, 3/5/10s(총 18s)로는 토픽 단위 최종 실패가 잦았다.
+_RATE_LIMIT_WAITS = (5.0, 10.0, 20.0, 30.0, 60.0)
 _MIN_INTERVAL_KEYED = 1.2     # 키 있음: S2 권장(1 rps)에 여유를 둔 간격
 _MIN_INTERVAL_KEYLESS = 8.0   # 키 없음: 공용 풀이라 훨씬 보수적으로
 _RETRY_AFTER_CAP = 120.0      # 비정상적으로 큰 Retry-After 방어

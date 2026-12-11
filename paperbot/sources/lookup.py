@@ -16,7 +16,7 @@ import requests
 
 from ..models import Paper, arxiv_base_id, canonical_url
 from . import semantic_scholar as s2mod
-from .arxiv_source import _clean
+from .arxiv_source import _clean, make_arxiv_client
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ def fetch_arxiv(arxiv_id: str) -> dict | None:
     """arXiv API 단건 조회 → S2 item과 같은 모양의 dict (없으면 None)."""
     import arxiv
 
-    result = next(arxiv.Client().results(arxiv.Search(id_list=[arxiv_id])), None)
+    result = next(make_arxiv_client().results(arxiv.Search(id_list=[arxiv_id])), None)
     if result is None:
         return None
     published = result.published

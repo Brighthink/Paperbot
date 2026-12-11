@@ -221,7 +221,9 @@ def _arxiv_pdf_by_title(title: str, authors: list[str]) -> str | None:
     try:
         import arxiv
 
-        client = arxiv.Client(page_size=5, delay_seconds=3.0, num_retries=2)
+        from .sources.arxiv_source import make_arxiv_client
+
+        client = make_arxiv_client(page_size=5, delay_seconds=3.0, num_retries=2)
         search = arxiv.Search(query=f'ti:"{title}"', max_results=5)
         want = _norm_title(title)
         first_author_surname = ""
