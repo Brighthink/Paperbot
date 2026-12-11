@@ -10,12 +10,38 @@ import re
 from datetime import datetime, timedelta, timezone
 
 import arxiv
+import requests
 
 from ..config import Topic
 from ..models import Paper, arxiv_base_id, make_uid
 from .base import PaperSource
 
 logger = logging.getLogger(__name__)
+
+# (연결, 읽기) 초. 읽기 타임아웃은 전체 응답 시간이 아니라 바이트 사이 대기 한도.
+ARXIV_TIMEOUT_S = (10, 60)
+
+
+def make_arxiv_client(**kwargs) -> arxiv.Client:
+    """Build an arxiv.Client whose HTTP requests time out.
+
+    arxiv 4.x는 timeout 없이 session.get을 호출해, 서버가 연결만 유지하고 응답을
+    멈추면 프로세스가 영원히 대기한다(lockfile도 계속 잡힘). 모든 요청에 기본
+    timeout을 넣고, 읽기 타임아웃은 ConnectionError로 바꿔 라이브러리의
+    num_retries 재시도를 그대로 타게 한다.
+    """
+    client = arxiv.Client(**kwargs)
+    request = client._session.request
+
+    def _request(method, url, **kw):
+        kw.setdefault("timeout", ARXIV_TIMEOUT_S)
+        try:
+            return request(method, url, **kw)
+        except requests.exceptions.ReadTimeout as e:
+            raise requests.exceptions.ConnectionError(f"arXiv 응답 시간 초과: {e}") from e
+
+    client._session.request = _request
+    return client
 
 
 def _clean(text: str) -> str:
@@ -27,7 +53,7 @@ class ArxivSource(PaperSource):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.client = arxiv.Client(
+        self.client = make_arxiv_client(
             page_size=min(self.cfg.fetch.max_results_per_query, 100),
             delay_seconds=3.0,
             num_retries=3,

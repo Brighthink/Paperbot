@@ -27,7 +27,7 @@ _S2_FIELDS = ",".join([
     "title", "abstract", "venue", "year", "externalIds", "openAccessPdf", "citationCount",
     "authors", "publicationDate", "url", "publicationTypes", "journal",
 ])
-_S2_RETRY_WAITS = (3.0, 5.0, 10.0)   # 429/5xx 재시도 대기(초) — semantic_scholar._RATE_LIMIT_WAITS와 같음
+_S2_RETRY_WAITS = (3.0, 5.0, 10.0)   # 429/5xx 재시도 대기(초) — 채팅 응답 지연을 피하려고 daily 검색(semantic_scholar)보다 짧게
 _TOPIC = "library"   # Paper.topic_name — 수동 저장 경로 표시용
 
 # Slack mrkdwn: <https://x|label> / <https://x> / <@U123> / <#C123|name>
@@ -143,7 +143,9 @@ def _s2_lookup(ref: PaperRef) -> Resolved | None:
 def _arxiv_lookup(arxiv_id: str) -> Resolved | None:
     import arxiv
 
-    client = arxiv.Client(page_size=1, delay_seconds=3.0, num_retries=3)
+    from paperbot.sources.arxiv_source import make_arxiv_client
+
+    client = make_arxiv_client(page_size=1, delay_seconds=3.0, num_retries=3)
     try:
         result = next(client.results(arxiv.Search(id_list=[arxiv_id])), None)
     except Exception as e:  # noqa: BLE001 — arXiv API 429가 잦다 (README 참조)

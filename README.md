@@ -1,6 +1,6 @@
 # Paperbot
 
-논문을 검색하고, 관련 논문을 GPT-6 Luna로 요약한 뒤 논문별 폴더에 Markdown과 추출한 그림·표 파일을 저장합니다. 선택적으로 요약마다 Gmail로 Markdown 본문과 그림을 보낼 수 있으며 PDF는 메일에 첨부하지 않습니다. 실행은 명령을 직접 입력했을 때만 시작됩니다. (이 코드는 https://github.com/blahblah116/Paper_Bot 을 기반으로 수정하였습니다.)
+논문을 검색하고, 관련 논문을 GPT-6 Luna로 요약한 뒤 논문별 폴더에 Markdown과 추출한 그림·표 파일을 저장합니다. 선택적으로 요약마다 Gmail로 Markdown 본문과 그림을 보낼 수 있으며 PDF는 메일에 첨부하지 않습니다. macOS LaunchAgent가 매일 오전 9시에 실행하며 수동 실행도 할 수 있습니다. (이 코드는 https://github.com/blahblah116/Paper_Bot 을 기반으로 수정하였습니다.)
 
 ## 동작 방식
 
@@ -12,7 +12,7 @@
 
 Markdown에는 제목, 저자, 학회/연도, 인용 수, 검색 주제와 출처, 논문 링크, 요약이 포함되며, 저장된 그림·표 PNG를 상대경로로 표시합니다. 기본값은 논문당 그림과 표 각각 최대 3개입니다. PDF 원문을 받지 못해도 사용할 수 있는 초록이 있으면 초록 기반 요약과 메일을 보냅니다.
 
-기본 설정은 논문 검색과 Markdown 저장만 사용하며 Gmail은 꺼져 있습니다. Slack, Zulip, Zotero, Google Drive 인증은 필요하지 않습니다. 별도 GPU 서버 없이 OpenAI API를 사용하며, 자동 실행이나 예약 작업은 설정하지 않습니다.
+기본 설정은 논문 검색과 Markdown 저장을 사용하며 Gmail은 꺼져 있습니다. Slack, Zulip, Zotero, Google Drive 인증은 필요하지 않습니다. 별도 GPU 서버 없이 OpenAI API를 사용합니다. macOS에서는 LaunchAgent가 매일 오전 9시에 실행합니다.
 
 ## 설치
 
@@ -59,7 +59,7 @@ source ~/.paperbot_env
 
 ## 수동 실행
 
-저장소 루트에서 아래 명령을 실행하면 검색부터 저장까지 한 번 처리합니다.
+Finder에서 `run_paperbot.command`를 더블클릭하면 기본 설정으로 한 번 실행합니다. 스크립트가 `~/.paperbot_env`를 불러오고 저장소의 가상환경 Python을 사용합니다. 터미널에서 직접 실행하려면 저장소 루트에서 아래 명령을 사용합니다.
 
 ```bash
 source ~/.paperbot_env
@@ -72,7 +72,13 @@ source ~/.paperbot_env
 ./venv/bin/python -m paperbot --topic ship-performance-prediction --limit 1
 ```
 
-예약 실행은 만들지 않았습니다. 명령을 다시 실행할 때 이미 처리한 논문은 `data/papers.db`의 기록에 따라 건너뜁니다. `--dry-run`은 Markdown 대신 터미널에 미리보기를 출력하지만, 논문을 처리 완료로 기록하므로 일반 실행에는 사용하지 마세요.
+macOS LaunchAgent가 현지 시각 매일 오전 9시에 paperbot을 실행합니다. Mac이 꺼져 있어 9시 실행을 놓친 경우, 오전 9시 이후 다음 로그인 때 그날 한 번 실행을 보충합니다. 이미 그날 성공적으로 실행했다면 중복 실행하지 않습니다. NumPy/PyMuPDF 사전 로드는 최대 3회 재시도하고 Python bytecode cache는 `~/Library/Caches/Paperbot/`에 둡니다. 예약 실행본은 `~/Library/Application Support/Paperbot/`에 설치하고, 로그는 `~/Library/Logs/Paperbot/`에 기록합니다. 설치 및 갱신은 `scripts/install_paperbot_launch_agent.sh`를 실행합니다. 예약을 해제하려면 아래 명령을 실행합니다.
+
+```bash
+launchctl bootout "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.brighthink.paperbot.daily.user.plist"
+```
+
+LaunchAgent는 사용자가 로그인한 세션에서 동작합니다. Mac이 예약 시각에 잠자기 중이면 깨어난 뒤 실행됩니다. macOS의 Documents 폴더 개인정보 보호 설정이 백그라운드 작업의 저장소 접근을 막을 수 있으므로, 예약 오류가 나면 `~/Library/Logs/Paperbot/paperbot-launchd.err.log`를 확인하세요. `--dry-run`은 Markdown 대신 터미널에 미리보기를 출력하지만, 논문을 처리 완료로 기록하므로 일반 실행에는 사용하지 마세요.
 
 ## 파일 위치
 
